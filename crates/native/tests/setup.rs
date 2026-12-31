@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use common::{PKG_ID, Reply, SUMS_ID, Server, TempDir, app, asset_path, publish, release, sha256_hex};
 use semver::Version;
+use suite_core::AppEntry;
+use suite_native::backend::summarize;
 use suite_native::elevate::{ElevateError, inno_dir};
 use suite_native::github::{Client, Release};
 use suite_native::install::{InstallError, Stage, find_exe, install, install_into};
@@ -824,4 +826,64 @@ fn a_setup_swapped_on_disk_after_the_stream_hash_is_rejected_and_never_run() {
     assert_eq!(inst.count(), 0);
     assert!(!f.paths.state_file().exists());
     assert!(cache_is_empty(&f));
+}
+
+// ---- the release list and the installer pick the same asset ----
+
+/// Serves a sums file covering `names` and a 404 for every package, so `install_into` asks for
+/// the asset it picked and then stops: nothing is ever downloaded, unpacked or run.
+/// Returns the release and the names `install_into` asked for.
+fn requested_by_install(names: &[&str], pattern: Option<&str>) -> (Release, AppEntry, Vec<String>, InstallError) {
+    let f = fixture();
+    let mut entry = app("demo", "demo.exe");
+    entry.asset_pattern = pattern.map(str::to_owned);
+    let ids: Vec<(u64, &str)> = names.iter().enumerate().map(|(i, n)| (100 + i as u64, *n)).collect();
+    let sums: String = names.iter().map(|n| format!("{}  {n}\n", sha256_hex(b"x"))).collect();
+    f.server.route(&asset_path(SUMS_ID), Reply::ok(sums));
+    for (id, _) in &ids {
+        f.server.route(&asset_path(*id), Reply::status(404));
+    }
+    let mut assets = ids.clone();
+    assets.push((SUMS_ID, "SHA256SUMS.txt"));
+    let rel = release("v1.0.0", &assets);
+    let err =
+        install_into(&f.client, &f.paths, &entry, &rel, &v("1.0.0"), Some(&f.folder()), &mut |_, _| true).unwrap_err();
+    let asked = ids
+        .iter()
+        .filter(|(id, _)| !f.server.requests_to(&asset_path(*id)).is_empty())
+        .map(|(_, n)| (*n).to_owned())
+        .collect();
+    (rel, entry, asked, err)
+}
+
+#[test]
+fn summarize_lists_the_asset_that_install_downloads() {
+    let zip = "demo-1.0.0-win-x64.zip";
+    let cases: [(&[&str], Option<&str>); 5] = [
+        (&[SETUP_NAME], None),
+        (&[zip, SETUP_NAME], None),
+        (&[zip], None),
+        (&[zip, "Demo-WIN-X64-SETUP.EXE"], None),
+        (&["custom.zip", SETUP_NAME], Some("custom.zip")),
+    ];
+    for (names, pattern) in cases {
+        let (rel, entry, asked, _) = requested_by_install(names, pattern);
+        let info = summarize(&entry, &[rel]).remove(0);
+        assert!(info.installable, "{names:?}: {:?}", info.issue);
+        assert_eq!(asked, [info.asset.unwrap()], "{names:?}");
+    }
+}
+
+#[test]
+fn summarize_and_install_refuse_the_same_releases_for_the_same_reason() {
+    let cases: [&[&str]; 2] =
+        [&["a-win-x64-setup.exe", "b-win-x64-setup.exe", "demo-1.0.0-win-x64.zip"], &["notes.txt"]];
+    for names in cases {
+        let (rel, entry, asked, err) = requested_by_install(names, None);
+        let info = summarize(&entry, &[rel]).remove(0);
+        assert!(!info.installable, "{names:?}");
+        assert!(asked.is_empty(), "{names:?}");
+        let InstallError::NoPackage(issue) = err else { panic!("{names:?}: {err:?}") };
+        assert_eq!(info.issue, Some(issue.to_string()), "{names:?}");
+    }
 }

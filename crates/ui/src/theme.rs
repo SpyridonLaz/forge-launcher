@@ -204,28 +204,30 @@ pub fn display_text(text: impl Into<String>, size: f32) -> RichText {
     RichText::new(text).font(FontId::new(size, display())).extra_letter_spacing(-0.03 * size)
 }
 
-/// Splits a one-word CamelCase name before its last word: `BitBurrow` → (`Bit`, `Burrow`). A name
-/// with spaces or without a lower→upper step stays whole: (`name`, ``).
+/// Splits a name before its last word: CamelCase (`BitBurrow` → (`Bit`, `Burrow`)) or
+/// space-separated (`Candy Snatcher` → (`Candy`, `Snatcher`)). Surrounding whitespace is trimmed;
+/// a single word without a lower→upper step stays whole: (`name`, ``).
 pub fn name_split(name: &str) -> (&str, &str) {
-    if name.chars().any(char::is_whitespace) {
-        return (name, "");
+    let trimmed = name.trim();
+    if let Some((head, tail)) = trimmed.rsplit_once(char::is_whitespace) {
+        return (head.trim_end(), tail);
     }
     let mut cut = None;
     let mut prev: Option<char> = None;
-    for (i, c) in name.char_indices() {
+    for (i, c) in trimmed.char_indices() {
         if c.is_uppercase() && prev.is_some_and(char::is_lowercase) {
             cut = Some(i);
         }
         prev = Some(c);
     }
     match cut {
-        Some(i) => name.split_at(i),
-        None => (name, ""),
+        Some(i) => trimmed.split_at(i),
+        None => (trimmed, ""),
     }
 }
 
-/// An app's name in the display face, like `display_text`, with its last CamelCase word
-/// (`Forge`, `Burrow`) in the app's colour.
+/// An app's name in the display face, like `display_text`, with whitespace removed and its last
+/// word (`Forge`, `Burrow`, `Snatcher`) in the app's colour.
 pub fn app_name(name: &str, size: f32, base: Color32, accent: Color32) -> egui::text::LayoutJob {
     let (head, tail) = name_split(name);
     let format = |color| egui::TextFormat {
@@ -235,7 +237,12 @@ pub fn app_name(name: &str, size: f32, base: Color32, accent: Color32) -> egui::
         ..Default::default()
     };
     let mut job = egui::text::LayoutJob::default();
-    job.append(head, 0.0, format(base));
+    if head.contains(char::is_whitespace) {
+        let compact: String = head.split_whitespace().collect();
+        job.append(&compact, 0.0, format(base));
+    } else if !head.is_empty() {
+        job.append(head, 0.0, format(base));
+    }
     if !tail.is_empty() {
         job.append(tail, 0.0, format(accent));
     }

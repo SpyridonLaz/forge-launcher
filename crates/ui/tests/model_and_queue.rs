@@ -79,12 +79,21 @@ fn can_queue_rules() {
 #[test]
 fn matches_name_tagline_publisher_case_insensitive() {
     let r = row("a", None, None);
-    for q in ["notepad", "NOTEPAD AI", "smart", "sMaRt NoTes", "acme", "LABS", "pad a"] {
+    for q in ["notepad", "NOTEPAD AI", "notepadai", "smart", "sMaRt NoTes", "acme", "LABS", "pad a"] {
         assert!(r.matches(q), "{q}");
     }
-    for q in ["zzz", "a.exe", "o/n", "112233", "notepadai"] {
+    for q in ["zzz", "a.exe", "o/n", "112233"] {
         assert!(!r.matches(q), "{q}");
     }
+}
+
+#[test]
+fn matches_compact_name_for_spaced_app() {
+    let mut r = row("candy-snatcher", None, None);
+    r.app.name = "Candy Snatcher".to_owned();
+    assert!(r.matches("CandySnatcher"));
+    assert!(r.matches("Candy Snatcher"));
+    assert!(r.matches("candysnatcher"));
 }
 
 #[test]

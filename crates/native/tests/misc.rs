@@ -292,3 +292,75 @@ fn summarize_uses_the_apps_asset_pattern() {
     let got = summarize(&app, &[rel("v1.0.0", &["demo_1.0.0.zip", SUMS])]);
     assert!(got[0].installable);
 }
+
+// ---- summarize: setup.exe releases ----
+
+const SETUP: &str = "demo-1.0.0-win-x64-setup.exe";
+const ZIP: &str = "demo-1.0.0-win-x64.zip";
+
+/// One v1.0.0 release whose assets have the given sizes, summarized.
+fn summary_of(app: &suite_core::AppEntry, assets: &[(&str, u64)]) -> suite_native::backend::ReleaseInfo {
+    let mut r = release("v1.0.0", &[]);
+    r.assets = assets
+        .iter()
+        .enumerate()
+        .map(|(i, (name, size))| Asset { id: i as u64 + 1, name: (*name).into(), size: *size })
+        .collect();
+    summarize(app, &[r]).remove(0)
+}
+
+#[test]
+fn summarize_setup_only_release_is_installable_with_the_setups_size() {
+    let got = summary_of(&app("demo", "demo.exe"), &[(SUMS, 90), (SETUP, 5000)]);
+    assert_eq!((got.installable, got.asset.as_deref(), got.size, got.issue), (true, Some(SETUP), 5000, None));
+}
+
+#[test]
+fn summarize_shows_the_setup_and_its_size_when_there_is_also_a_zip() {
+    let got = summary_of(&app("demo", "demo.exe"), &[(ZIP, 7000), (SETUP, 5000), (SUMS, 90)]);
+    assert_eq!((got.installable, got.asset.as_deref(), got.size), (true, Some(SETUP), 5000));
+}
+
+#[test]
+fn summarize_zip_only_release_keeps_the_zip_and_its_size() {
+    let got = summary_of(&app("demo", "demo.exe"), &[(ZIP, 7000), (SUMS, 90)]);
+    assert_eq!((got.installable, got.asset.as_deref(), got.size), (true, Some(ZIP), 7000));
+}
+
+#[test]
+fn summarize_setup_without_sums_is_not_installable_and_says_why() {
+    let got = summary_of(&app("demo", "demo.exe"), &[(SETUP, 5000)]);
+    assert!(!got.installable);
+    assert_eq!(got.issue.as_deref(), Some("no SHA256SUMS.txt in this release"));
+    assert_eq!((got.asset.as_deref(), got.size), (Some(SETUP), 5000));
+}
+
+#[test]
+fn summarize_two_setups_are_not_installable_even_with_a_zip() {
+    let got = summary_of(
+        &app("demo", "demo.exe"),
+        &[("a-win-x64-setup.exe", 1), ("b-win-x64-setup.exe", 2), (ZIP, 3), (SUMS, 4)],
+    );
+    assert_eq!((got.installable, got.asset, got.size), (false, None, 0));
+    assert_eq!(
+        got.issue.as_deref(),
+        Some(
+            "several Windows packages (a-win-x64-setup.exe, b-win-x64-setup.exe); set `asset_pattern` in launcher-entry.json"
+        )
+    );
+}
+
+#[test]
+fn summarize_release_with_neither_package_names_both_kinds() {
+    let got = summary_of(&app("demo", "demo.exe"), &[("notes.txt", 1), (SUMS, 90)]);
+    assert_eq!((got.installable, got.asset, got.size), (false, None, 0));
+    assert_eq!(got.issue.as_deref(), Some("no Windows package (*-win-x64-setup.exe or *-win-x64.zip) in this release"));
+}
+
+#[test]
+fn summarize_setup_wins_while_an_asset_pattern_is_set() {
+    let mut app = app("demo", "demo.exe");
+    app.asset_pattern = Some("{id}_{version}.zip".into());
+    let got = summary_of(&app, &[(SETUP, 5000), (SUMS, 90)]);
+    assert_eq!((got.installable, got.asset.as_deref(), got.size), (true, Some(SETUP), 5000));
+}

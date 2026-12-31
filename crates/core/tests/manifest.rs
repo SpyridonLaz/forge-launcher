@@ -607,7 +607,7 @@ fn asset_issue_display_strings() {
     assert_eq!(AssetIssue::Missing("a-1.zip".into()).to_string(), "no `a-1.zip` in this release");
     assert_eq!(
         AssetIssue::NoWindowsPackage.to_string(),
-        format!("no Windows package (*{WINDOWS_PACKAGE_SUFFIX}) in this release")
+        format!("no Windows package (*-win-x64-setup.exe or *{WINDOWS_PACKAGE_SUFFIX}) in this release")
     );
     assert_eq!(
         AssetIssue::Ambiguous(vec!["a-win-x64.zip".into(), "b-win-x64.zip".into()]).to_string(),

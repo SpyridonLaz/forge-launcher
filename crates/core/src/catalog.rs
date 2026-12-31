@@ -105,7 +105,7 @@ pub struct AppEntry {
 pub enum AssetIssue {
     /// The manifest's `asset_pattern` names a file the release doesn't have.
     Missing(String),
-    /// No `*-win-x64.zip` in the release.
+    /// Neither a `*-win-x64-setup.exe` nor a `*-win-x64.zip` in the release.
     NoWindowsPackage,
     /// More than one `*-win-x64.zip`, and no `asset_pattern` to choose.
     Ambiguous(Vec<String>),
@@ -115,7 +115,9 @@ impl fmt::Display for AssetIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing(name) => write!(f, "no `{name}` in this release"),
-            Self::NoWindowsPackage => write!(f, "no Windows package (*{WINDOWS_PACKAGE_SUFFIX}) in this release"),
+            Self::NoWindowsPackage => {
+                write!(f, "no Windows package (*{WINDOWS_SETUP_SUFFIX} or *{WINDOWS_PACKAGE_SUFFIX}) in this release")
+            }
             Self::Ambiguous(names) => {
                 write!(f, "several Windows packages ({}); set `asset_pattern` in {MANIFEST_PATH}", names.join(", "))
             }
@@ -210,7 +212,19 @@ impl AppEntry {
         }
     }
 
-    /// The release asset that is this app's package for `version`, among `names`.
+    /// The asset an install of `version` downloads: the setup when the release has one, else the zip.
+    pub fn pick_package<'a>(
+        &self,
+        version: &Version,
+        names: impl IntoIterator<Item = &'a str> + Clone,
+    ) -> Result<String, AssetIssue> {
+        match self.pick_setup(names.clone())? {
+            Some(setup) => Ok(setup),
+            None => self.pick_asset(version, names),
+        }
+    }
+
+    /// The release's zip package for `version`, among `names`.
     pub fn pick_asset<'a>(
         &self,
         version: &Version,

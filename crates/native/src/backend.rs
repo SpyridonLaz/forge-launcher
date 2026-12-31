@@ -63,9 +63,9 @@ pub struct ReleaseInfo {
     pub published: String,
     pub notes: String,
     pub prerelease: bool,
-    /// Has both the package for this app and `SHA256SUMS.txt`.
+    /// Has both a setup or zip for this app and `SHA256SUMS.txt`.
     pub installable: bool,
-    /// The package's asset name, when one could be picked.
+    /// The asset an install downloads (setup or zip), when one could be picked.
     pub asset: Option<String>,
     /// The package's size in bytes (0 when unknown).
     pub size: u64,
@@ -563,7 +563,7 @@ pub fn summarize(app: &AppEntry, releases: &[Release]) -> Vec<ReleaseInfo> {
         .filter(|r| !r.draft)
         .filter_map(|r| {
             let version = parse_tag(&r.tag_name)?;
-            let picked = app.pick_asset(&version, r.assets.iter().map(|a| a.name.as_str()));
+            let picked = app.pick_package(&version, r.assets.iter().map(|a| a.name.as_str()));
             let has_sums = r.assets.iter().any(|a| a.name == SUMS_ASSET);
             let (asset, issue) = match picked {
                 Ok(name) if has_sums => (Some(name), None),

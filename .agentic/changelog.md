@@ -2,6 +2,7 @@
 
 Newest first. One line per change.
 
+- 2026-12-31 - v0.13.0: releases with only a `*-win-x64-setup.exe` are offered. The release list looked only for the zip and showed "no Windows package", although the install code prefers the setup (`AppEntry::pick_package`). Size and asset shown are now the setup's when there is one. Space-separated app names (such as `Candy Snatcher`) now render joined (`CandySnatcher`) with the last word in the app's accent colour, and match joined search queries.
 - 2026-12-31 - Catalog: added Candy Snatcher (`SpyridonLaz/candy-snatcher`), installed by its own setup.
 - 2026-12-18 - v0.12.0: Added repository `README.md` covering features, installation, app publishing, building from source, workspace layout, security, and licensing.
 - 2026-12-17 - v0.11.0: Renamed GitHub repository and launcher URLs to `SpyridonLaz/forge-launcher` (exe, crate, setup filename and install/data folders kept as `app-suite-launcher` / `AppSuite` for compatibility).

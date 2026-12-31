@@ -189,13 +189,16 @@ impl Row {
         self.job.is_none() && matches!(self.status(), Status::NotInstalled | Status::UpdateAvailable)
     }
 
-    /// Case-insensitive match on name, tagline and publisher; an empty query matches all.
+    /// Case-insensitive match on name (also without spaces), tagline and publisher; an empty query matches all.
     pub fn matches(&self, query: &str) -> bool {
         let query = query.trim().to_lowercase();
-        query.is_empty()
-            || [&self.app.name, &self.app.tagline, &self.app.publisher]
-                .iter()
-                .any(|field| field.to_lowercase().contains(&query))
+        if query.is_empty() {
+            return true;
+        }
+        let compact: String = self.app.name.split_whitespace().collect();
+        [self.app.name.as_str(), compact.as_str(), self.app.tagline.as_str(), self.app.publisher.as_str()]
+            .iter()
+            .any(|field| field.to_lowercase().contains(&query))
     }
 }
 

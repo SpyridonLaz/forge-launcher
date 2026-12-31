@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
+use egui::Color32;
 use suite_ui::model::{LibraryPrefs, parse_install_folder};
-use suite_ui::theme::name_split;
+use suite_ui::theme::{app_name, name_split};
 
 const DEF: &str = "C:\\Users\\me\\AppData\\Local\\AppSuite\\apps";
 
@@ -78,9 +79,44 @@ fn name_split_keeps_unsplittable_names_whole() {
 }
 
 #[test]
-fn name_split_keeps_names_with_whitespace_whole() {
-    assert_eq!(name_split("Bit Burrow"), ("Bit Burrow", ""));
-    assert_eq!(name_split("BitBurrow "), ("BitBurrow ", ""));
+fn name_split_splits_whitespace_separated_and_trimmed_names() {
+    assert_eq!(name_split("Candy Snatcher"), ("Candy", "Snatcher"));
+    assert_eq!(name_split("Bit Burrow"), ("Bit", "Burrow"));
+    assert_eq!(name_split("Candy   Snatcher"), ("Candy", "Snatcher"));
+    assert_eq!(name_split("BitBurrow "), ("Bit", "Burrow"));
+    assert_eq!(name_split("   "), ("", ""));
+    assert_eq!(name_split("My Foo Bar"), ("My Foo", "Bar"));
+}
+
+#[test]
+fn app_name_joins_whitespace_and_accents_last_word() {
+    let base = Color32::WHITE;
+    let accent = Color32::from_rgb(0xFF, 0x5C, 0x93);
+    fn section_text(job: &egui::text::LayoutJob, i: usize) -> &str {
+        let r = &job.sections[i].byte_range;
+        &job.text[r.start.0..r.end.0]
+    }
+
+    let candy = app_name("Candy Snatcher", 22.0, base, accent);
+    assert_eq!(candy.text, "CandySnatcher");
+    assert_eq!(candy.sections.len(), 2);
+    assert_eq!(section_text(&candy, 0), "Candy");
+    assert_eq!(candy.sections[0].format.color, base);
+    assert_eq!(section_text(&candy, 1), "Snatcher");
+    assert_eq!(candy.sections[1].format.color, accent);
+
+    let three = app_name("My Foo Bar", 22.0, base, accent);
+    assert_eq!(three.text, "MyFooBar");
+    assert_eq!(three.sections.len(), 2);
+    assert_eq!(section_text(&three, 0), "MyFoo");
+    assert_eq!(three.sections[0].format.color, base);
+    assert_eq!(section_text(&three, 1), "Bar");
+    assert_eq!(three.sections[1].format.color, accent);
+
+    let single = app_name("Notes", 22.0, base, accent);
+    assert_eq!(single.text, "Notes");
+    assert_eq!(single.sections.len(), 1);
+    assert_eq!(single.sections[0].format.color, base);
 }
 
 #[test]
